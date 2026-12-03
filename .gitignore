@@ -38,3 +38,6 @@ logs/
 *.tfstate
 *.tfstate.backup
 .terraform/
+
+# Public scrub check: site-specific denylist (never commit)
+.public-scrub-denylist
