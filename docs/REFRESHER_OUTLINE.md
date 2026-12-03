@@ -20,7 +20,7 @@ Framing reminders (your corrections):
 4. Jetty 12 enables only core modules. Without an `ee8-deploy` module the WAR is silently not deployed.
 5. `JETTY_HOME` (binaries) vs `JETTY_BASE` (your config, `start.d/*.ini`, `webapps/`).
 6. Why now: no public 9.4 releases after 2026-01-01; fixes only via commercial support. 6.3.3 gives criticals a month.
-7. Gitiles did the same 9.4 to 12.1 `ee8` hop and deferred `jakarta` (research notes).
+7. Gitiles did the same 9.4 to 12.1 `ee8` hop and deferred `jakarta` (external source, not in this repo).
 8. Lab result: Jetty 9.4.58 and 12.1.14 both HTTP 200 on first run of a script that had never run before.
 
 ### Commands to know by heart
@@ -40,7 +40,7 @@ jar uf petclinic.war WEB-INF/jetty-ee8-web.xml
 2. *Tie it to PCI.* 6.3.3 patch clock; 12.3.4 annual EOL review; Jetty 9.4 is out of public support.
 3. *The app returns 503 after the move. First checks?* Environment pin, `ee8-deploy` enabled, `jetty-ee8-web.xml` present, `ClassNotFoundException` in the log.
 4. *How do you prove the new runtime is equivalent?* Parity gates: real context path health check, logs, metrics, sessions, charset/timezone, egress IPs. Be clear the lab only proved HTTP behaviour.
-5. *What if the app used JNDI datasources?* `ee8-plus` and the JDBC driver in `lib/ee8/ext` (research notes).
+5. *What if the app used JNDI datasources?* `ee8-plus` and the JDBC driver in `lib/ee8/ext` (external source, not in this repo).
 
 ### Gotchas
 - `--jetty.base=/path` is **not** a valid Jetty 12 start.jar argument. Symptom: `WARN : Argument: --jetty.base=/var/lib/jetty (interpreted as a JVM argument...)`, base falls back to the CWD. Use `jetty.base=/path`.

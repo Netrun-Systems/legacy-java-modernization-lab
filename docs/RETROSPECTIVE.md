@@ -1,5 +1,7 @@
 # Retrospective and change log of fixes
 
+Commit IDs in this document refer to the original private build log and do not resolve in this repository.
+
 Built from `git log --reverse -p` (22 commits, `cffa7de` to `775a06b`, 2026-10-29 18:38 to 2026-10-30 07:54, plus the remediation commit `092489f`, Part 5, the Stage 5 commits `afdf6ad`, `11f7a77`, `381af30`, `1d816f1`, Part 6, and the fix pass `18b8148`, `03f50c2`, Part 7). Error messages and inline diagnostics are drawn from the commit diffs and the NOTES.md build log.
 
 Conventions:
