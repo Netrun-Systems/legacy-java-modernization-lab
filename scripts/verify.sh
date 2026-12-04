@@ -21,10 +21,10 @@ check_http() {
   STATUS=$(curl -s -o /dev/null -w "%{http_code}" --connect-timeout 5 "${URL}" 2>/dev/null || echo "000")
   if [[ "${STATUS}" == "${EXPECTED}" ]]; then
     printf "  PASS  %-40s  HTTP %s  %s\n" "${DESC}" "${STATUS}" "${URL}"
-    ((PASS++))
+    PASS=$((PASS+1))
   else
     printf "  FAIL  %-40s  HTTP %s (expected %s)  %s\n" "${DESC}" "${STATUS}" "${EXPECTED}" "${URL}"
-    ((FAIL++))
+    FAIL=$((FAIL+1))
   fi
 }
 
@@ -60,15 +60,15 @@ if [[ "${LEGACY_BODY}" -gt 100 && "${CONTAINER_BODY}" -gt 100 ]]; then
   if [[ "${DELTA#-}" -lt 500 ]]; then
     printf "  PASS  %-40s  legacy=%d bytes, container=%d bytes (delta=%d)\n" \
       "Response parity (size)" "${LEGACY_BODY}" "${CONTAINER_BODY}" "${DELTA}"
-    ((PASS++))
+    PASS=$((PASS+1))
   else
     printf "  FAIL  %-40s  legacy=%d bytes vs container=%d bytes (delta=%d > 500)\n" \
       "Response parity (size)" "${LEGACY_BODY}" "${CONTAINER_BODY}" "${DELTA}"
-    ((FAIL++))
+    FAIL=$((FAIL+1))
   fi
 else
   printf "  FAIL  %-40s  one or both endpoints returned empty body\n" "Response parity"
-  ((FAIL++))
+  FAIL=$((FAIL+1))
 fi
 echo ""
 
@@ -76,7 +76,7 @@ echo "--- Stage 4: Weight flip test ---"
 echo "  Current backend state (via HAProxy stats API):"
 if STATS=$(curl -s "http://${HAPROXY}:8404/stats;csv" 2>/dev/null); then
   echo "${STATS}" | grep "petclinic,legacy-app\|petclinic,container-app" | \
-    awk -F, '{printf "  %-20s weight=%-5s status=%s\n", $2, $20, $18}' || \
+    awk -F, '{printf "  %-20s weight=%-5s status=%s\n", $2, $19, $18}' || \
     echo "  (stats parse failed — check HAProxy CSV column order)"
 else
   echo "  (HAProxy stats unreachable)"
