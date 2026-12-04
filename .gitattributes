@@ -1,0 +1,14 @@
+# Scripts and config must keep LF endings so they run on Linux and macOS.
+# Markdown is deliberately not listed here.
+*.sh         text eol=lf
+*.py         text eol=lf
+*.cfg        text eol=lf
+*.yml        text eol=lf
+*.yaml       text eol=lf
+*.pp         text eol=lf
+*.erb        text eol=lf
+*.json       text eol=lf
+Dockerfile   text eol=lf
+Jenkinsfile  text eol=lf
+.trivyignore text eol=lf
+keys/*.pub   text eol=lf
