@@ -4,6 +4,17 @@
 # Run after bringing up all components.
 set -euo pipefail
 
+MISSING=""
+for VAR in LB_HOST LEGACY_HOST CONTAINER_HOST; do
+  [[ -n "${!VAR:-}" ]] || MISSING="${MISSING} ${VAR}"
+done
+if [[ -n "${MISSING}" ]]; then
+  echo "verify.sh: missing required environment variable(s):${MISSING}" >&2
+  echo "Usage: LB_HOST=<haproxy-ip> LEGACY_HOST=<legacy-ip> CONTAINER_HOST=<container-ip> bash scripts/verify.sh" >&2
+  echo "       (or: set -a; source .env; set +a; bash scripts/verify.sh)" >&2
+  exit 2
+fi
+
 HAPROXY="${LB_HOST}"
 LEGACY="${LEGACY_HOST}"
 CONTAINER="${CONTAINER_HOST}"
@@ -18,7 +29,10 @@ check_http() {
   local URL="$2"
   local EXPECTED="${3:-200}"
   local STATUS
-  STATUS=$(curl -s -o /dev/null -w "%{http_code}" --connect-timeout 5 "${URL}" 2>/dev/null || echo "000")
+  # curl -w already prints 000 when the host is unreachable, then exits
+  # non-zero; only fall back to 000 if it printed nothing at all.
+  STATUS=$(curl -s -o /dev/null -w "%{http_code}" --connect-timeout 5 "${URL}" 2>/dev/null) || true
+  STATUS="${STATUS:-000}"
   if [[ "${STATUS}" == "${EXPECTED}" ]]; then
     printf "  PASS  %-40s  HTTP %s  %s\n" "${DESC}" "${STATUS}" "${URL}"
     PASS=$((PASS+1))
@@ -53,8 +67,8 @@ check_http "HAProxy stats page"                       "http://${HAPROXY}:8404/st
 echo ""
 
 echo "--- Stage 4: Parity check (same owner list from both backends) ---"
-LEGACY_BODY=$(curl -s "http://${LEGACY}:${PORT}/petclinic/owners?lastName=" 2>/dev/null | wc -c)
-CONTAINER_BODY=$(curl -s "http://${CONTAINER}:${PORT}/petclinic/owners?lastName=" 2>/dev/null | wc -c)
+LEGACY_BODY=$( { curl -s --connect-timeout 5 "http://${LEGACY}:${PORT}/petclinic/owners?lastName=" 2>/dev/null || true; } | wc -c)
+CONTAINER_BODY=$( { curl -s --connect-timeout 5 "http://${CONTAINER}:${PORT}/petclinic/owners?lastName=" 2>/dev/null || true; } | wc -c)
 if [[ "${LEGACY_BODY}" -gt 100 && "${CONTAINER_BODY}" -gt 100 ]]; then
   DELTA=$(( LEGACY_BODY - CONTAINER_BODY ))
   if [[ "${DELTA#-}" -lt 500 ]]; then
