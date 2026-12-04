@@ -152,6 +152,16 @@ docker compose up -d   # runs on monitor CT
 | `scripts/proxmox-example/` | Proxmox LXC provisioning scripts (not tested on non-Proxmox) |
 | [Published case study](https://www.netrunsystems.com/blog/legacy-java-modernization-case-study) | Full narrative write-up of this lab with lessons learned |
 
+## Tests
+
+Two offline test suites cover the helper scripts. They need no lab components
+and run under Linux bash (they also pass in Git Bash on Windows):
+
+```bash
+bash tests/test_verify.sh              # scripts/verify.sh, with a stub curl
+bash tests/test_check_public_scrub.sh  # scripts/check-public-scrub.sh
+```
+
 ## Security notes
 
 - `cosign.key` is **never committed**; only `keys/cosign.pub` is in the repo.
