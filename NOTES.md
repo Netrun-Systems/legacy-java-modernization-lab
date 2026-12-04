@@ -1,6 +1,7 @@
 # NOTES — What broke, what was fixed, and why it matters
 
 Lessons derived from building this lab.
+Commit IDs below refer to the original private build log and do not resolve in this repository.
 All phase1 results are reported honestly: the script had never run before this session.
 
 ---

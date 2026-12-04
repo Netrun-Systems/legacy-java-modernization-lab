@@ -5,6 +5,7 @@ Technical white paper on the legacy-java-modernization-lab build.
 ## 0. How to read this paper
 
 - Every digest, HTTP code, version, error message and count below comes from the repo and from `git log -p`. Where a fact is not in those sources the text says **not recorded**.
+- Commit IDs (7-character hashes such as `cffa7de`) refer to the original private build log this lab was developed in. They do not resolve in this repository, whose history was published separately.
 - "Exactly as recorded" blocks are copied from the git history. Where a block is abbreviated, it says so.
 - Documentation notes follows the corrections you gave:
   - PCI DSS 4.0 req 6.3.3 means critical patches within one month.
@@ -111,7 +112,7 @@ Runs the identical WAR on Jetty 9.4.58.v20250814 ("before") and Jetty 12.1.14 wi
 - A `webapps/petclinic.properties` containing `environment=ee8`, because an unpinned WAR is deployed to the newest enabled environment (a `jakarta` one would fail on `javax` classes).
 
 ### Why it matters
-Operationally: the app moves to a supported servlet container with zero application code change, and the move can be validated on its own for a release cycle. For PCI: this is the 6.3.3 enabler, because patches exist again; and it feeds the annual end-of-life review (12.3.4). Per the research notes the Gitiles project made the same move (9.4.57 to 12.1.10 on the `ee8` modules) and deferred `jakarta`.
+Operationally: the app moves to a supported servlet container with zero application code change, and the move can be validated on its own for a release cycle. For PCI: this is the 6.3.3 enabler, because patches exist again; and it feeds the annual end-of-life review (12.3.4). Per an external source (not in this repo), the Gitiles project made the same move (9.4.57 to 12.1.10 on the `ee8` modules) and deferred `jakarta`.
 
 ### Key config, quoted from `phase1/phase1-jetty12-ee8.sh`
 ```bash
@@ -382,7 +383,7 @@ Sources: commits `afdf6ad`, `11f7a77`, `381af30`, `1d816f1`, the Stage 5 section
 - **No image rebuild.** container-app keeps running build 26 (`sha256:f1a2edae...0203d`); the JMX javaagent is attached through `JAVA_TOOL_OPTIONS` with `/opt/jmx` mounted read-only.
 
 ### Why it matters
-Operationally: weights can only be moved safely if you can see error rate, latency and per-backend traffic on both populations at once, and a silent log source must page someone. For PCI: 10.7.2 (failure of logging controls detected and alerted), 10.2 to 10.5 (central, retained logs), and the parity gates from the research notes: same sourcetypes, same metric names, alert drills before the ramp.
+Operationally: weights can only be moved safely if you can see error rate, latency and per-backend traffic on both populations at once, and a silent log source must page someone. For PCI: 10.7.2 (failure of logging controls detected and alerted), 10.2 to 10.5 (central, retained logs), and the parity gates: same sourcetypes, same metric names, alert drills before the ramp.
 
 ### Key config and evidence
 **Prometheus and alerts.** Six rules in `prometheus/rules/alerts.yml`: `JmxExporterDown` (`absent(jvm_memory_used_bytes{job=~"jmx-.*"})`, 1m), `HighJvmHeapUsage` (2m), `HAProxyAllBackendsDown` (`haproxy_backend_active_servers{proxy="petclinic"} == 0`, 1m), `MysqlExporterDown` (`absent(mysql_up)`, 1m), `MysqlDown` (`mysql_up == 0`, 30s), `HighNodeCpu` (3m). Alertmanager groups by `alertname, instance` and routes to a receiver `webhook-sink` (`send_resolved: true`; commit `18b8148` replaced the earlier no-op `log-only` receiver). The sink is a pinned `python:3.12-alpine` container (`webhook-sink`) on monitor, port 5001, that appends every POST to `/data/webhooks.jsonl` on a named volume. Delivery stays on the LAN with no credentials or external URLs; email, chat or a pager would need credentials and a go-ahead.
@@ -484,7 +485,7 @@ After `11f7a77`, `jmx-container` was down: `docker port petclinic` showed only 8
 
 ## 10. Next steps
 
-- **Jakarta / embedded Jetty (planned step 6):** move `javax` to `jakarta` (OpenRewrite for source, Eclipse Transformer for third-party jars), then switch to embedded Jetty 12.1 `ee10`/`ee11` behind a small `main()` so the entrypoint is `java -jar`. Do it as ordinary releases through the same pipeline; the gate is that the pipeline and parity checks have been boring for a few cycles. Embedded Jetty is the smaller change than Spring Boot 4 (research notes, inference).
+- **Jakarta / embedded Jetty (planned step 6):** move `javax` to `jakarta` (OpenRewrite for source, Eclipse Transformer for third-party jars), then switch to embedded Jetty 12.1 `ee10`/`ee11` behind a small `main()` so the entrypoint is `java -jar`. Do it as ordinary releases through the same pipeline; the gate is that the pipeline and parity checks have been boring for a few cycles. Embedded Jetty is the smaller change than Spring Boot 4 (inference).
 - **Kill Bill (planned step 7):** named in your plan only; no repo file defines its scope. General knowledge, not from the sources: Kill Bill is an open-source Java billing/payments platform, which would make it a payments-flavoured second workload for the same pipeline.
 - Each production wave is a PCI significant change (scope confirmation, rescans, possible segmentation retest). Agree the 11.5.2 interpretation with the QSA before relying on image immutability.
 

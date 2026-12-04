@@ -14,7 +14,7 @@ echo "    Ports: 8094 (Jetty 9.4), 8012 (Jetty 12.1)"
 echo ""
 
 docker run --rm \
-  --name pj-phase1 \
+  --name lab-phase1 \
   -v "${SCRIPT_DIR}:/phase1:ro" \
   -v "${WORK_DIR}:/root/legacy-java-modernization-lab/phase1" \
   -e WORK=/root/legacy-java-modernization-lab/phase1 \
