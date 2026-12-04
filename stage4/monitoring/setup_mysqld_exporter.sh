@@ -5,7 +5,7 @@
 # The cnf path is gitignored — add it to .gitignore if not already present.
 #
 # Pre-requisite: MySQL 8.4 running (Stage 4 base), root password in secrets.yaml.
-# Usage: pct exec ${CT_DB:-733} -- bash < setup_mysqld_exporter.sh
+# Usage: pct exec ${CT_DB:-104} -- bash < setup_mysqld_exporter.sh
 
 set -euo pipefail
 

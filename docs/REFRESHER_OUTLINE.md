@@ -242,7 +242,7 @@ docker stop <ctr> ; docker inspect --format '{{.State.ExitCode}}' <ctr>
 - **Splunk 10 first boot:** default `defaultKVStoreType = cohosted` (PostgreSQL) deadlocks with admin-user creation. Set `defaultKVStoreType = local` (MongoDB) before first start; diagnose in `sup-pkg-kvstore-pdl.log`, not `splunkd.log`.
 - Scheduler stops if the KV store fails at start (`Can't persist saved-search history...`); restart with `--run-as-root` after 8191 listens.
 - A saved search owned by `nobody` cannot use `tstats` on restricted indexes; a stale `etc/users/admin/.../savedsearches.conf` overrides REST writes.
-- `absent()` needs all series gone; overlapping drills (731 still down when 730 stopped) blur which alert did what.
+- `absent()` needs all series gone; overlapping drills (container-app still down when legacy-app stopped) blur which alert did what.
 - Exit 137 via `/dev/shm` writes in an LXC does not trigger an OOM kill; a heap with `AlwaysPreTouch` over the limit does, in a separate container, not on build 26.
 - Stale on-CT module copy: repo-to-CT sync is manual; run a real apply (and compare file hashes), not only `--noop`.
 - The Splunk alert uses defaults (no explicit `counttype`/`relation`/`quantity`, empty `alert_actions`); no `fired_alerts` entry shown.

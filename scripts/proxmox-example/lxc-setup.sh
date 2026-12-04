@@ -26,12 +26,12 @@ DNS="${GATEWAY_IP}"
 STORAGE="local-lvm"
 
 declare -A CT_CONFIG=(
-  [730]="legacy-app:${LEGACY_HOST}:1536:20"
-  [731]="container-app:${CONTAINER_HOST}:1536:20"
-  [732]="lb:${LB_HOST}:512:10"
-  [733]="monitor:${MONITOR_HOST}:1536:20"
-  [734]="db:${DB_HOST}:2048:20"
-  [735]="log-indexer:${LOG_INDEXER_HOST}:2048:20"
+  [101]="legacy-app:${LEGACY_HOST}:1536:20"
+  [102]="container-app:${CONTAINER_HOST}:1536:20"
+  [103]="lb:${LB_HOST}:512:10"
+  [104]="db:${DB_HOST}:2048:20"
+  [105]="monitor:${MONITOR_HOST}:1536:20"
+  [106]="log-indexer:${LOG_INDEXER_HOST}:2048:20"
 )
 
 # Verify none of the target IDs already exist
@@ -87,6 +87,6 @@ done
 
 echo ""
 echo "Next: Configure the registry as insecure on LXCs that need Docker:"
-echo "  pct exec ${CT_CONTAINER:-731} -- bash -c 'mkdir -p /etc/docker && echo {\"insecure-registries\":[\"${REGISTRY_HOST}\"]} > /etc/docker/daemon.json'"
+echo "  pct exec ${CT_CONTAINER:-102} -- bash -c 'mkdir -p /etc/docker && echo {\"insecure-registries\":[\"${REGISTRY_HOST}\"]} > /etc/docker/daemon.json'"
 echo ""
 echo "Tear down: bash scripts/hypervisor-lxc-teardown.sh"

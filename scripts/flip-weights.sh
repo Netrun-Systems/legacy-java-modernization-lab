@@ -11,11 +11,11 @@
 #   bash scripts/flip-weights.sh custom LEGACY_W CONTAINER_W
 #
 # The HAProxy admin socket is at /var/run/haproxy/admin.sock on lb.
-# We reach it via ssh to root@${HYPERVISOR_HOST}, then pct exec ${CT_LB:-732}.
+# We reach it via ssh to root@${HYPERVISOR_HOST}, then pct exec ${CT_LB:-103}.
 set -euo pipefail
 
 HAPROXY_IP="${LB_HOST}"
-HAPROXY_CT="${CT_LB:-732}"   # override via CT_LB env var; 732 is the example default in .env.example
+HAPROXY_CT="${CT_LB:-103}"   # override via CT_LB env var; 103 is the example default in .env.example
 HYPERVISOR="root@${HYPERVISOR_HOST}"
 BACKEND="petclinic"
 

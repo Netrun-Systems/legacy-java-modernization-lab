@@ -3,7 +3,7 @@
 # Run from workstation: ssh root@${HYPERVISOR_HOST} "bash -s" < scripts/hypervisor-lxc-teardown.sh
 set -euo pipefail
 
-LAB_IDS="730 731 732 733 734 735"
+LAB_IDS="101 102 103 104 105 106"
 
 echo "=== Tearing down lab LXC containers ==="
 for CTID in ${LAB_IDS}; do

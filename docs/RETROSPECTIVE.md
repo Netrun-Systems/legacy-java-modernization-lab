@@ -331,14 +331,14 @@ Sources: commits `afdf6ad`, `11f7a77`, `381af30`, `1d816f1`, the Stage 5 section
 
 ### R13 (defect s5-defect-1-jmx) Stale module copy on the CT made `--noop` report zero drift
 - **Symptom:** `jmx-container` down in Prometheus; `docker port petclinic` showed only 8080; `JAVA_TOOL_OPTIONS` unset; `puppet apply --noop` had said zero drift.
-- **Cause:** the module copy on container-app predated `11f7a77` (no `-p 5556:5556`, `JAVA_TOOL_OPTIONS` or `/opt/jmx` mount). `--noop` compared the stale template to the already-deployed stale unit, a false zero. JMX on 731 went down after a drill restart.
+- **Cause:** the module copy on container-app predated `11f7a77` (no `-p 5556:5556`, `JAVA_TOOL_OPTIONS` or `/opt/jmx` mount). `--noop` compared the stale template to the already-deployed stale unit, a false zero. JMX on container-app went down after a drill restart.
 - **Fix:** committed template written to the CT; real `puppet apply`; unit sha256 `9d957b0a` to `bca0909c`; 5556 published; `jmx-container` and `jmx-legacy` up; digest `f1a2edae` unchanged.
 - **Lesson:** `--noop` proves nothing unless the CT runs the committed tree. Compare file hashes against git. Repo-to-CT sync remains manual and is an open item (r10k or `git pull` on the CT).
 
 ### R14 (defect s5-defect-2-perhost) A global zero-count search could not see one silent host
 - **Symptom:** `lab_no_app_events` (`stats count | where count=0`) fired only when every host was silent; it took stopping both UFs.
 - **Cause:** aggregation before the filter; a healthy host hides a dead one. Two more faults: the saved search ran as owner `nobody`, which lacked `tstats` index permissions (a replacement returned 0 rows), and a stale `etc/users/admin/search/local/savedsearches.conf` overrode REST API updates until deleted and Splunk restarted.
-- **Fix:** replaced with a per-host `tstats latest(_time)` staleness check (`seconds_silent > 300`), owner `admin` via `metadata/local.meta`, Splunk restarted. Drill: container-app UF stopped 18:38:54Z; scheduler 19:15:00Z `user=admin result_count=1` (`container-app SILENT 36.5min`, `legacy-app` 1 s, healthy); UF restarted 19:15:35Z; scheduler 19:20:00Z `result_count=0`. The alert fired for 731 alone.
+- **Fix:** replaced with a per-host `tstats latest(_time)` staleness check (`seconds_silent > 300`), owner `admin` via `metadata/local.meta`, Splunk restarted. Drill: container-app UF stopped 18:38:54Z; scheduler 19:15:00Z `user=admin result_count=1` (`container-app SILENT 36.5min`, `legacy-app` 1 s, healthy); UF restarted 19:15:35Z; scheduler 19:20:00Z `result_count=0`. The alert fired for container-app alone.
 - **Lesson:** design the detector for the failure you care about (one host), check who the search runs as, and look for local config that silently overrides your API writes.
 
 ### Other Stage 5 notes
@@ -351,11 +351,11 @@ Sources: commits `afdf6ad`, `11f7a77`, `381af30`, `1d816f1`, the Stage 5 section
 
 ## Part 7: Stage 5 fix pass (R15, R16)
 
-Sources: commits `18b8148` and `03f50c2`, `NOTES.md`, and the coordinator's verified facts. The fix pass also closed these earlier gaps: Alertmanager's no-op `log-only` receiver is replaced by `webhook-sink` (`send_resolved: true`; sink container pinned `python:3.12-alpine`, port 5001, appends to `/data/webhooks.jsonl`, LAN-only); log-indexer node_exporter 1.8.2 (sha256 `0c9219b9...ba1d`, same as 730 to 734) brings Prometheus to 11 of 11 targets, retention 15 days; the three undrilled alerts were drilled. After the drills container-app is still on `f1a2edae` and `/petclinic/owners/13` via HAProxy returns 200.
+Sources: commits `18b8148` and `03f50c2`, `NOTES.md`, and the coordinator's verified facts. The fix pass also closed these earlier gaps: Alertmanager's no-op `log-only` receiver is replaced by `webhook-sink` (`send_resolved: true`; sink container pinned `python:3.12-alpine`, port 5001, appends to `/data/webhooks.jsonl`, LAN-only); log-indexer node_exporter 1.8.2 (sha256 `0c9219b9...ba1d`, same as the other five CTs) brings Prometheus to 11 of 11 targets, retention 15 days; the three undrilled alerts were drilled. After the drills container-app is still on `f1a2edae` and `/petclinic/owners/13` via HAProxy returns 200.
 
 ### R15 log-indexer sizing misrecorded in NOTES (4 GB / 32 GB vs 6144 MB / 40 GB)
 - **Symptom:** NOTES, and this paper's table, said log-indexer had 4 GB RAM and 32 GB disk. `pct config` and in-CT `free -m` / `df -h` show 6144 MB, 40 GB, 2 cores.
-- **Cause:** not recorded; `03f50c2` says the correct values were measured with `free -m` and `df -h`, so the earlier figures were not. The same kind of mistake happened earlier with the legacy-app to 733 inventory (F16).
+- **Cause:** not recorded; `03f50c2` says the correct values were measured with `free -m` and `df -h`, so the earlier figures were not. The same kind of mistake happened earlier with the legacy-app to db inventory (F16).
 - **Fix:** `03f50c2` corrected NOTES from measured values and added monitor detail (2048 MB / 20 GB, Prometheus retention 15d, webhook sink). The whitepaper table was corrected to match.
 - **Lesson (by hand):** capacity numbers come from the system of record (`pct config`, `free -m`, `df -h`) at the time of writing, with the command alongside. If you write what you intended, label it "planned".
 

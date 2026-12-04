@@ -76,18 +76,18 @@ The delivery strategy, in order, each step shippable alone:
  client -> lb:80 -> weighted round-robin -> legacy-app:8080 (legacy) | container-app:8080 (container)
 ```
 
-Allocations, as read from Proxmox (`pct config`):
+Allocations, as read from Proxmox (`pct config`). CT IDs in this repo are example IDs, one per role: 101 legacy-app, 102 container-app, 103 lb, 104 db, 105 monitor, 106 log-indexer (as in `.env.example`). The as-built record uses these example IDs in place of the lab's real Proxmox IDs.
 
 | CT | Name | IP | RAM | Disk |
 |---|---|---|---|---|
-| 730 | legacy-app | legacy-app.lab.example | 1536 MB | 20 GB |
-| 731 | container-app | container-app.lab.example | 1536 MB | 20 GB |
-| 732 | lb | lb.lab.example | 512 MB | 10 GB |
-| 733 | db | db.lab.example | 2048 MB | 20 GB |
-| 734 | monitor | monitor.lab.example | 2048 MB | 20 GB |
-| 735 | log-indexer | log-indexer.lab.example | 6144 MB (2 cores) | 40 GB |
+| 101 | legacy-app | legacy-app.lab.example | 1536 MB | 20 GB |
+| 102 | container-app | container-app.lab.example | 1536 MB | 20 GB |
+| 103 | lb | lb.lab.example | 512 MB | 10 GB |
+| 104 | db | db.lab.example | 2048 MB | 20 GB |
+| 105 | monitor | monitor.lab.example | 2048 MB | 20 GB |
+| 106 | log-indexer | log-indexer.lab.example | 6144 MB (2 cores) | 40 GB |
 
-monitor and 735 sizes are `pct config` values. NOTES and an earlier draft of this paper said log-indexer had 4 GB / 32 GB; `03f50c2` corrected that to the measured 6144 MB / 40 GB (retrospective R15).
+monitor and log-indexer sizes are `pct config` values. NOTES and an earlier draft of this paper said log-indexer had 4 GB / 32 GB; `03f50c2` corrected that to the measured 6144 MB / 40 GB (retrospective R15).
 
 Pinning inventory (`NOTES.md` plus `docker-compose.yml`):
 
@@ -419,12 +419,12 @@ defaultKVStoreType = local
 
 **License.** The trial license (`enttrial.lic`, 60 days) expires **2026-12-29 17:22:47 UTC** (`expiration_time` 1798564967, read with `splunk list licenses` on 2026-10-30). An earlier report said "valid through 2027"; that was wrong (R09).
 
-**Forwarders and parity.** sha512 was verified at install for UF and Enterprise packages. Sourcetypes: `jetty_access` and `syslog` on CTs 730 and 731 (`lab_app`), `haproxy` on lb (`proxy_logs`), `mysql:error` and `mysql:slow` on db (`db_logs`). Parity search, as recorded:
+**Forwarders and parity.** sha512 was verified at install for UF and Enterprise packages. Sourcetypes: `jetty_access` and `syslog` on legacy-app and container-app (`lab_app`), `haproxy` on lb (`proxy_logs`), `mysql:error` and `mysql:slow` on db (`db_logs`). Parity search, as recorded:
 ```
 index=lab_app sourcetype=jetty_access | stats count by host
 container-app 521 PASS, legacy-app 428 PASS
 ```
-Event counts at close (about 18:00Z, NOTES): `lab_app` 72,804+ (1,398 `jetty_access`, 71,863 `syslog`), `proxy_logs` 1,185, `db_logs` 525 (116 error, 409 slow). The Petclinic units on CTs 730 and 731 were redirected to `/var/log/petclinic/app.log` by a systemd drop-in.
+Event counts at close (about 18:00Z, NOTES): `lab_app` 72,804+ (1,398 `jetty_access`, 71,863 `syslog`), `proxy_logs` 1,185, `db_logs` 525 (116 error, 409 slow). The Petclinic units on legacy-app and container-app were redirected to `/var/log/petclinic/app.log` by a systemd drop-in.
 
 **Silent-source alert, version 1 and version 2.**
 - v1 (`lab_no_app_events`): `index=lab_app sourcetype=jetty_access earliest=-5m | stats count | where count=0`, scheduled `*/5 * * * *`. It aggregated across hosts, so it could fire only when every host was silent. Its first drill (UFs stopped 18:05:52Z and 18:13:12Z, count 0 at 18:20Z) is backed by scheduler evidence: 18:25:01Z `status=success`, `result_count=1`, `condition=1`, again at 18:30:01Z; UFs restarted 18:30:35Z, events resumed by 18:32Z.
