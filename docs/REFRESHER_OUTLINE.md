@@ -2,12 +2,14 @@
 
 Skim sheet, one section per stage. Facts are drawn from the repo; anything unproven is flagged.
 
-Framing reminders (your corrections):
+Commit IDs in this outline refer to the original private build log and do not resolve in this repository.
+
+Framing conventions:
 - PCI DSS 4.0 req 6.3.3: critical patches within one month.
 - Old v3.2.1 req 2.4 (inventory) is now 12.5.1.
 - No PCI SSC position says immutable images satisfy 11.5.2.
 - Jetty 9/10/11 public EOL: 2026-01-01. MySQL 8.0 EOL: 2026-04-30.
-- Say what you have done and what you have not (no Puppet, Splunk or PCI-assessment ownership claimed).
+- Claim only what was done; state what was not (no Puppet, Splunk or PCI-assessment ownership claimed).
 
 ---
 

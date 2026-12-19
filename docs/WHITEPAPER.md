@@ -7,7 +7,7 @@ Technical white paper on the legacy-java-modernization-lab build.
 - Every digest, HTTP code, version, error message and count below comes from the repo and from `git log -p`. Where a fact is not in those sources the text says **not recorded**.
 - Commit IDs (7-character hashes such as `cffa7de`) refer to the original private build log this lab was developed in. They do not resolve in this repository, whose history was published separately.
 - "Exactly as recorded" blocks are copied from the git history. Where a block is abbreviated, it says so.
-- Documentation notes follows the corrections you gave:
+- Framing conventions used in this paper:
   - PCI DSS 4.0 req 6.3.3 means critical patches within one month.
   - The old v3.2.1 inventory requirement 2.4 is now 12.5.1.
   - No PCI SSC position says immutable images satisfy 11.5.2.
@@ -132,7 +132,7 @@ printf 'environment=ee8\n' > base12/webapps/petclinic.properties
 Note `--add-modules` is run with the working directory *inside* the base. That is why it worked in the script and failed in the Dockerfile (section 4.3).
 
 ### Verification, exactly as recorded
-The script had never run anywhere before this lab (you corrected the "tested" claim). First run: 2026-10-29, inside `eclipse-temurin:21-jdk-noble` on Docker Desktop, no host JDK.
+The script had never run anywhere before this lab (an earlier draft wrongly called it tested). First run: 2026-10-29, inside `eclipse-temurin:21-jdk-noble` on Docker Desktop, no host JDK.
 ```
 == 1. Source: last javax-era tag
 == 2. Tools: Maven 3.9.11, Jetty 9.4.58.v20250814, Jetty 12.1.14
@@ -486,7 +486,7 @@ After `11f7a77`, `jmx-container` was down: `docker port petclinic` showed only 8
 ## 10. Next steps
 
 - **Jakarta / embedded Jetty (planned step 6):** move `javax` to `jakarta` (OpenRewrite for source, Eclipse Transformer for third-party jars), then switch to embedded Jetty 12.1 `ee10`/`ee11` behind a small `main()` so the entrypoint is `java -jar`. Do it as ordinary releases through the same pipeline; the gate is that the pipeline and parity checks have been boring for a few cycles. Embedded Jetty is the smaller change than Spring Boot 4 (inference).
-- **Kill Bill (planned step 7):** named in your plan only; no repo file defines its scope. General knowledge, not from the sources: Kill Bill is an open-source Java billing/payments platform, which would make it a payments-flavoured second workload for the same pipeline.
+- **Kill Bill (planned step 7):** named in the original plan only; no repo file defines its scope. General knowledge, not from the sources: Kill Bill is an open-source Java billing/payments platform, which would make it a payments-flavoured second workload for the same pipeline.
 - Each production wave is a PCI significant change (scope confirmation, rescans, possible segmentation retest). Agree the 11.5.2 interpretation with the QSA before relying on image immutability.
 
 ## Appendix A: PCI DSS 4.0.1 mapping (as built)
