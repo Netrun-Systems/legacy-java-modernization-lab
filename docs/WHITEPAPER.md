@@ -2,6 +2,8 @@
 
 Technical white paper on the legacy-java-modernization-lab build.
 
+**Version 1.1, December 31, 2026.** Status: historical build record. The lab was built and measured on 2026-10-29 and 2026-10-30; the hypervisor that hosted its six containers was reinstalled in December 2026 and the lab hosts no longer exist. Every live result below is a recorded result from that time, not a current state.
+
 ## 0. How to read this paper
 
 - Every digest, HTTP code, version, error message and count below comes from the repo and from `git log -p`. Where a fact is not in those sources the text says **not recorded**.
@@ -14,7 +16,8 @@ Technical white paper on the legacy-java-modernization-lab build.
   - Jetty 9/10/11 public EOL was 2026-01-01.
   - MySQL 8.0 EOL was 2026-04-30.
 - No secret values appear. Environment variable *names* do. The lab has default credentials in several committed files; they are described, never quoted.
-- Stage 2 was reworked after the first write-up. Section 4 now carries the build-26 results on the Jenkins-signed digest. Two items from that rework are **not recorded** (listed in section 4.5).
+- Stage 2 was reworked after the first write-up. Section 4 now carries the build-26 results on the Jenkins-signed digest. One item from that rework is still **not recorded** (listed in section 4.5).
+- Nothing here can be re-run against the original hosts. Repeating a measurement needs a new hypervisor or equivalent hosts. The two offline script test suites under `tests/` (added 2026-12-04) need no lab and passed when run for this revision.
 
 ## 1. Problem framing
 
@@ -28,7 +31,7 @@ Why this is a compliance problem, not only a modernisation one:
 |---|---|---|
 | Jetty 9/10/11 | Public releases ended 2026-01-01 | Security fixes only via commercial support |
 | PCI DSS 4.0 req 6.3.3 | Critical patches within one month | Needs a rebuild, rescan, redeploy cycle measured in days |
-| MySQL 8.0 | EOL 2026-04-30 | The lab's database CT really ran 8.0.36 (Ubuntu package) until remediation `092489f`; it now runs MySQL 8.4.13 Community Server (section 6.1) |
+| MySQL 8.0 | EOL 2026-04-30 | The lab's database CT really ran 8.0.36 (Ubuntu package) until remediation `092489f`; after it the database ran MySQL 8.4.13 Community Server (section 6.1) |
 | PCI DSS 12.5.1 | Inventory of in-scope components; guidance includes containers or images that may be instantiated | Image digests become inventory items |
 
 The delivery strategy, in order, each step shippable alone:
@@ -40,6 +43,8 @@ The delivery strategy, in order, each step shippable alone:
 5. Observability parity (Prometheus, Alertmanager, Grafana, Splunk): built and verified (section 7); two defects found and fixed along the way.
 
 ## 2. Architecture
+
+As built on 2026-10-30. None of the hypervisor-hosted containers below exists today.
 
 ```
  WORKSTATION workstation.lab.example   (Windows 11, Docker Desktop, context desktop-linux, 16 CPU)
@@ -225,10 +230,10 @@ registry.lab.example:5000/petclinic@sha256:f1a2edaec14300cd4e3cd29966c7248ef5f7d
 
 ### 4.5 Not recorded
 - (Resolved in 6.5.) Trivy counts for build 26 are now recorded: raw 23C/82H, 23C/80H after `--ignore-unfixed`, 0/0 with the ignore file.
-- The MySQL write plus read-back row count (a `SELECT count` on the owners table before and after an insert). The 200 on `/owners?lastName=` shows a database-backed page rendered; it does not show a write.
+- (Resolved in section 7, item G.) The MySQL write and read-back: `owners` went from 11 to 12 rows. The 200 on `/owners?lastName=` alone shows a database-backed page rendered; it does not show a write.
 - (Resolved in 6.5.) The new-key `cosign verify` text for build 26 is recorded verbatim there; the original build-26 verify text (old key) is not.
 
-> PENDING (closed): build N = 26. Fields above are filled from the coordinator's report. The two not-recorded items remain open. Build 26's Trivy counts are now in section 6.5 (raw 23C/82H, 23C/80H after `--ignore-unfixed`, 0/0 with the ignore file).
+> PENDING (closed): build N = 26. Fields above are filled from the coordinator's report. The write count was recorded later (section 7); the original old-key verify text remains not recorded. Build 26's Trivy counts are now in section 6.5 (raw 23C/82H, 23C/80H after `--ignore-unfixed`, 0/0 with the ignore file).
 
 ## 5. Stage 3: Jenkins build, Syft SBOM, Trivy gate, cosign sign/verify, private registry
 
@@ -283,7 +288,7 @@ Registry tag list at 03:50Z shows the SCM poll built an image for each commit an
 ### What it does
 Hiera holds `petclinic::image_digest`. The `petclinic::container` class pulls `registry/image@digest`, renders a systemd unit that runs that digest, and re-creates the container if the running image differs. HAProxy fronts both hosts with legacy weight 100 and container weight 0; weights move through the admin socket without a reload.
 
-**Status of OpenVox (updated by `092489f`):** OpenVox 7.37.2 is installed on container-app from the official Vox Pupuli deb and the manifests are applied **masterless** (`puppet apply`; no server). The first apply exited 2 (changes applied: a systemd unit, and the container started on the pinned digest). Before this pass nothing had been applied; hosts had been built by shell scripts.
+**Status of OpenVox (updated by `092489f`):** OpenVox 7.37.2 was installed on container-app from the official Vox Pupuli deb and the manifests were applied **masterless** (`puppet apply`; no server). The first apply exited 2 (changes applied: a systemd unit, and the container started on the pinned digest). Before this pass nothing had been applied; hosts had been built by shell scripts.
 
 ### Why it matters
 Operationally: rollback is a weight change, not a redeploy, and the artifact on the host is provably the one CI signed. For PCI: Hiera in git gives an auditable, reviewable record of which digest was intended on which host (6.5.1, 12.5.1). Drift detection against the signed digest is a *component* of 11.5.2 change detection, not a replacement for host file-integrity monitoring: no PCI SSC position says immutable images satisfy 11.5.2.
@@ -327,12 +332,12 @@ Rework on the Jenkins-signed build-26 digest (coordinator's report, after `775a0
 
 ### Caveats
 - Resolved in `092489f`: the OpenVox module's `files/haproxy.cfg` now uses `http-check send`, matching `stage4/haproxy/haproxy.cfg`.
-- The CTs' gateway and DNS were fixed at runtime only; `pct config` still shows `gw=gateway.lab.example`. A CT reboot would lose them.
-- The README still says HAProxy 2.9; the host runs HAProxy 2.8.30-0ubuntu0.24.04.1. The earlier "MySQL 8.4" claims in NOTES were wrong when written (the host ran 8.0.36); they became true only with `092489f`.
+- The containers' gateway and DNS were fixed at runtime only; `pct config` still showed the old gateway (`gw=gateway.lab.example`), so a container reboot would have lost them.
+- The README at the time said HAProxy 2.9; the host ran HAProxy 2.8.30-0ubuntu0.24.04.1. The earlier "MySQL 8.4" claims in NOTES were wrong when written (the host ran 8.0.36); they became true only with `092489f`.
 - Resolved in `092489f`: the Hiera DB password moved to gitignored `stage4/openvox/hiera/data/secrets.yaml` (a new hierarchy level) and the credential was rotated.
 
 ### 6.1 Remediation pass `092489f` (facts as reported)
-Verified by the coordinator: db runs MySQL 8.4.13 (Community Server); container-app runs OpenVox 7.37.2. Reported by the agent:
+Verified by the coordinator: db ran MySQL 8.4.13 (Community Server); container-app ran OpenVox 7.37.2. Reported by the agent:
 - MySQL: the APT component was fixed from `mysql-8.4` to `mysql-8.4-lts`; an expired MySQL repo signing key was refreshed (`RPM-GPG-KEY-mysql-2025`, new expiry 2027-10-23); the package is `mysql-community-server`; the owners count (10) was preserved across the upgrade. The write test passed on 8.4.13.
 - Config: `petclinic-container.service.erb` gained the missing `JDBC_DRIVER_CLASS`, `DB_SCRIPT`, `JPA_DATABASE`; the Hiera JDBC URL gained MySQL 8.4 connection parameters.
 
@@ -343,7 +348,7 @@ Verified by the coordinator: db runs MySQL 8.4.13 (Community Server); container-
 - Still not done: an OpenVox server, scheduled runs, host file-integrity monitoring.
 
 ### 6.3 Twelve-factor caveat: upstream defaults are still baked into the WAR
-`WEB-INF/classes/spring/data-access.properties` still contains the upstream PetClinic default JDBC properties, including a default username and password (values not quoted). The entrypoint overrides them at runtime with `-Djdbc.*`, so the running app uses injected values, but the defaults remain in the shipped artifact and image layers. A reviewer applying 12-factor III or PCI 8.6.2 will ask: "if the override is missing, what does the app connect with?" Honest answer: it falls back to those upstream defaults (and localhost), so the control is the override, not the absence of a secret. Mitigations to propose: blank them at build time in `patch_war.py`, fail closed when `JDBC_PASSWORD` is unset, and scan layers for credential patterns. The public H2 in-memory defaults (`sa`, empty password) are the only credentials safe to mention.
+`WEB-INF/classes/spring/data-access.properties` still contains the upstream PetClinic default JDBC properties, including a default username and password (values not quoted). The entrypoint overrides them at runtime with `-Djdbc.*`, so the running app used injected values, but the defaults remain in the shipped artifact and image layers. A reviewer applying 12-factor III or PCI 8.6.2 will ask: "if the override is missing, what does the app connect with?" Honest answer: it falls back to those upstream defaults (and localhost), so the control is the override, not the absence of a secret. Mitigations to propose: blank them at build time in `patch_war.py`, fail closed when `JDBC_PASSWORD` is unset, and scan layers for credential patterns. The public H2 in-memory defaults (`sa`, empty password) are the only credentials safe to mention.
 
 ### 6.4 Secrets out of git (rotate, not rewrite)
 The `:-` fallbacks in `casc.yaml` and `docker-compose.yml` were removed (pure env references); the Hiera `mysql::password` moved to gitignored `secrets.yaml`. A new cosign keypair was made (`keys/cosign.pub` changed) and the Jenkins admin, MySQL application and cosign passphrase credentials were rotated. **Git history was not rewritten**: old values remain in local history and are now dead.
@@ -368,19 +373,19 @@ verify exit: 0
 - **Trivy on build 26 (reported):** raw 23 CRITICAL / 82 HIGH; after `--ignore-unfixed` 23 / 80; with `.trivyignore` 0 / 0, so the gate passed. The previous baseline was 23 / 79.
   - The three new HIGH IDs, all in `com.fasterxml.jackson.core:jackson-core`: `CVE-2025-52999` (StackoverflowError; fixed in 2.15.0), `CVE-2026-68494` (async-parser DoS, incomplete fix; fixed in 2.18.8 / 2.21.4) and `CVE-2026-89425` (unbounded StringBuilder DoS; fixed in 2.21.7 / 2.22.3 / 2.18.11).
   - They appeared because the **Trivy vulnerability DB was updated, not because the image changed**. The "tools.jackson.core" text in one advisory title is only the Jackson 3 groupId; the package is 2.x.
-  - The image ships **two** `jackson-core` versions, 2.12.4 and 2.9.6 (a duplicate transitive dependency). Correction: earlier notes said "jackson-core 2.13.x" and "fix needs 2.15+"; the installed versions are 2.12.4 / 2.9.6 and two of the three fixes need 2.18+.
-  - Lesson: use `mvn dependency:tree`, `dependencyManagement` to force one version, and the enforcer plugin's `dependencyConvergence` rule.
-  - The three IDs are in `.trivyignore` (lines 120, 130 and 131, verified by the coordinator). Commit `892c390` annotated each with FixedVersion, Trivy 0.67.0, DB downloaded 2026-10-30 and review-by 2027-01-31, and corrected the header to name both installed versions.
-  - **Source of the 2.9.6 copy: unverified.** `892c390` says "spring-test transitive", but spring-test is normally test scope and would not ship in a WAR. Confirm with `mvn dependency:tree -Dincludes=com.fasterxml.jackson.core`.
+  - The image ships **two** `jackson-core` versions, 2.12.4 and 2.9.6 (the second is a shaded copy, see below). Correction: earlier notes said "jackson-core 2.13.x" and "fix needs 2.15+"; the installed versions are 2.12.4 / 2.9.6 and two of the three fixes need 2.18+.
+  - Lesson: use `mvn dependency:tree`, `dependencyManagement` to force one version, and the enforcer plugin's `dependencyConvergence` rule; none of them sees a copy shaded inside another jar.
+  - The three IDs are in `.trivyignore` (lines 124, 136 and 139 at this revision). Commit `892c390` annotated each with FixedVersion, Trivy 0.67.0, DB downloaded 2026-10-30 and review-by 2027-01-31, and corrected the header to name both installed versions.
+  - **Source of the 2.9.6 copy: verified 2026-12-04, not spring-test.** `892c390` said "spring-test transitive"; that was wrong. In the v5.3.22 WAR, `WEB-INF/lib` holds only jackson 2.12.4 jars, and `ehcache-2.10.6.jar` (pulled by `hibernate-ehcache` 5.6.11.Final) embeds jackson-core and jackson-databind 2.9.6 under `rest-management-private-classpath/`. `mvn dependency:tree` shows jackson only at 2.12.4 and spring-test at test scope. Because the copy is shaded, `dependencyManagement` cannot change it; the fix is to drop or replace ehcache 2.x. Comments in `.trivyignore`, `NOTES.md` and the retrospective still carry the earlier attribution or call it unverified.
 
 ## 7. Stage 5: observability (Prometheus, Alertmanager, Grafana, Splunk): built and verified
 
 Sources: commits `afdf6ad`, `11f7a77`, `381af30`, `1d816f1`, the Stage 5 section of `NOTES.md`, and the coordinator's verified facts. Anything those do not record is marked **not recorded**.
 
 ### What it does
-- **Metrics (pull model).** The `monitor` host runs Prometheus 2.54.1, Alertmanager 0.27.0 and Grafana 11.2.0 in Docker, with images pinned by sha256 in `stage4/monitoring/docker-compose.yml`. Prometheus scrapes every 15 s: JMX exporters on legacy-app and container-app (port 5556), HAProxy (`:8404/metrics`), `mysqld_exporter` on db (9104), node exporters on all six hosts (log-indexer added in the Stage 5 fix pass; node_exporter 1.8.2, sha256 `0c9219b9...ba1d`), and itself. **11 of 11 targets up** (was 10 of 10 before log-indexer node_exporter was added). Prometheus retention is 15 days. Grafana provisions its datasource and a `canary.json` dashboard from files.
-- **Logs.** The `log-indexer` host runs Splunk Enterprise 10.6.1.1 (build b2ae2962645c). Universal Forwarders 10.6.1.1 run on legacy-app, container-app, lb and db, and send to the indexer on 9997. Indexes: `lab_app` (Jetty), `proxy_logs` (HAProxy), `db_logs` (MySQL).
-- **No image rebuild.** container-app keeps running build 26 (`sha256:f1a2edae...0203d`); the JMX javaagent is attached through `JAVA_TOOL_OPTIONS` with `/opt/jmx` mounted read-only.
+- **Metrics (pull model).** The `monitor` host ran Prometheus 2.54.1, Alertmanager 0.27.0 and Grafana 11.2.0 in Docker, with images pinned by sha256 in `stage4/monitoring/docker-compose.yml`. Prometheus scraped every 15 s: JMX exporters on legacy-app and container-app (port 5556), HAProxy (`:8404/metrics`), `mysqld_exporter` on db (9104), node exporters on all six hosts (log-indexer added in the Stage 5 fix pass; node_exporter 1.8.2, sha256 `0c9219b9...ba1d`), and itself. **11 of 11 targets up** (was 10 of 10 before log-indexer node_exporter was added). Prometheus retention was 15 days. Grafana provisioned its datasource and a `canary.json` dashboard from files.
+- **Logs.** The `log-indexer` host ran Splunk Enterprise 10.6.1.1 (build b2ae2962645c). Universal Forwarders 10.6.1.1 ran on legacy-app, container-app, lb and db, and sent to the indexer on 9997. Indexes: `lab_app` (Jetty), `proxy_logs` (HAProxy), `db_logs` (MySQL).
+- **No image rebuild.** container-app kept running build 26 (`sha256:f1a2edae...0203d`); the JMX javaagent was attached through `JAVA_TOOL_OPTIONS` with `/opt/jmx` mounted read-only.
 
 ### Why it matters
 Operationally: weights can only be moved safely if you can see error rate, latency and per-backend traffic on both populations at once, and a silent log source must page someone. For PCI: 10.7.2 (failure of logging controls detected and alerted), 10.2 to 10.5 (central, retained logs), and the parity gates: same sourcetypes, same metric names, alert drills before the ramp.
@@ -406,7 +411,7 @@ http-request use-service prometheus-exporter if { path /metrics }
 | `HighJvmHeapUsage` | throwaway rule at `> 0.001` (real rule: heap used/max `> 0.80` for 2m), induced 19:32:43Z | 19:35:19Z (2 alerts) | 19:40:19Z (2) | rule to receiver path, not real heap pressure |
 | `MysqlExporterDown` | stopped `mysqld_exporter` on db at 19:42:05Z, restored 19:43:53Z | 19:43:36Z | 19:48:36Z | real detection |
 | `HighNodeCpu` | throwaway rule at `> 25`, induced 19:51:22Z; no CPU burn run | 19:55:03Z (2) | 20:00:03Z (2) | rule to receiver path only |
-For `HighNodeCpu` the alert fired on baseline load: monitor at about 30% and log-indexer (Splunk) at about 59%. The sink also holds one earlier firing POST at 19:30:48Z with no `alertname`, probably a sink test (**not recorded**). Resolved notices arrived about five minutes after restore: `send_resolved` does not bypass `group_interval` (5m), so a resolved notice waits for the next group evaluation. The rules loaded now are the six real ones; no throwaway rule remains. After the drills container-app is still on `f1a2edae` and `/petclinic/owners/13` through HAProxy lb.lab.example returns 200. Lowering a threshold proves routing, not detection (R16).
+For `HighNodeCpu` the alert fired on baseline load: monitor at about 30% and log-indexer (Splunk) at about 59%. The sink also holds one earlier firing POST at 19:30:48Z with no `alertname`, probably a sink test (**not recorded**). Resolved notices arrived about five minutes after restore: `send_resolved` does not bypass `group_interval` (5m), so a resolved notice waits for the next group evaluation. The rules left loaded were the six real ones; no throwaway rule remained. After the drills container-app was still on `f1a2edae` and `/petclinic/owners/13` through HAProxy lb.lab.example returned 200. Lowering a threshold proves routing, not detection (R16).
 
 **Splunk first boot.** Splunk 10 defaults `defaultKVStoreType = cohosted` (PostgreSQL). The PostgreSQL supervisor needs a password from a REST endpoint that returns 404 until an admin user exists, and `user-seed.conf` cannot create the admin until the KV store runs. Fix, set before first start:
 ```ini
@@ -417,7 +422,7 @@ defaultKVStoreType = local
 ```
 (MongoDB on 8191; PostgreSQL disabled). A related race: `Can't persist saved-search history due to the KV-Store either being disabled or failing` (17:33:16) stopped all scheduled searches until Splunk was restarted with `--run-as-root` after port 8191 was listening.
 
-**License.** The trial license (`enttrial.lic`, 60 days) expires **2026-12-29 17:22:47 UTC** (`expiration_time` 1798564967, read with `splunk list licenses` on 2026-10-30). An earlier report said "valid through 2027"; that was wrong (R09).
+**License.** The trial license (`enttrial.lic`, 60 days) had an expiry of **2026-12-29 17:22:47 UTC** (`expiration_time` 1798564967, read with `splunk list licenses` on 2026-10-30). An earlier report said "valid through 2027"; that was wrong (R09).
 
 **Forwarders and parity.** sha512 was verified at install for UF and Enterprise packages. Sourcetypes: `jetty_access` and `syslog` on legacy-app and container-app (`lab_app`), `haproxy` on lb (`proxy_logs`), `mysql:error` and `mysql:slow` on db (`db_logs`). Parity search, as recorded:
 ```
@@ -442,21 +447,21 @@ Event counts at close (about 18:00Z, NOTES): `lab_app` 72,804+ (1,398 `jetty_acc
 **Write and read-back (item G).** `owners` went from 11 to 12 rows; the new row has id 13 (an `INSERT` of a test owner) and was read back through HAProxy lb.lab.example (`/petclinic/owners/13`), HTTP 200. The commit message `afdf6ad` says "id=12"; NOTES and `381af30` say id 13, 12 rows, max id 13. Use 12 rows / id 13. Reading through the load balancer, not the app host, is the point: a direct test can pass while production routing is wrong.
 
 ### Defect: stale OpenVox module on the CT (`s5-defect-1-jmx`)
-After `11f7a77`, `jmx-container` was down: `docker port petclinic` showed only 8080 and `JAVA_TOOL_OPTIONS` was unset, although `puppet apply --noop` had reported zero drift. The module copy on container-app (`/etc/openvox/code/environments/production/modules/petclinic/...`) predated the commit, so `--noop` compared a stale template against the already-deployed stale unit. The committed template was written to the CT, a real `puppet apply` changed the unit sha256 from `9d957b0a` to `bca0909c`, port 5556 appeared, `jmx-container` and `jmx-legacy` went up, and the image digest stayed `f1a2edae`. **Repo-to-CT sync is still manual.**
+After `11f7a77`, `jmx-container` was down: `docker port petclinic` showed only 8080 and `JAVA_TOOL_OPTIONS` was unset, although `puppet apply --noop` had reported zero drift. The module copy on container-app (`/etc/openvox/code/environments/production/modules/petclinic/...`) predated the commit, so `--noop` compared a stale template against the already-deployed stale unit. The committed template was written to the CT, a real `puppet apply` changed the unit sha256 from `9d957b0a` to `bca0909c`, port 5556 appeared, `jmx-container` and `jmx-legacy` went up, and the image digest stayed `f1a2edae`. **Repo-to-CT sync was manual and was never automated.**
 
 ### Caveats and not recorded
 - Delivery is a LAN-only webhook sink; no email, chat or pager. Grafana dashboard rendering evidence is **not recorded**. Two of the three fix-pass drills used a lowered threshold and prove routing, not detection. The earlier untagged POST at 19:30:48Z is unexplained.
 - The Splunk alert's `savedsearches.conf` sets no explicit `counttype`/`relation`/`quantity`, and `alert_actions` is empty; it relies on defaults with tracking only, and no `fired_alerts` entry was shown. "Fired" is evidenced by `condition=1` in `scheduler.log`, not by a delivered alert.
-- Splunk is a 60-day trial expiring 2026-12-29. Behaviour after expiry is **not recorded**.
+- Splunk ran on a 60-day trial whose recorded expiry (2026-12-29) has passed; the host was already gone.
 - Commit `afdf6ad` claims "Stage 5 complete" while three OpenVox files were uncommitted and some items unreported (R08).
 
 ## 8. Limitations
 
 ### 8.1 Environment realism
 - Docker-in-Docker is privileged; it is a lab shortcut. Production would use rootless BuildKit or Buildah.
-- Registry is plain HTTP on a LAN; Docker Desktop's `~/.docker/daemon.json` was edited to trust it (a workstation change outside the repo, not reverted per the transcript).
-- db ran MySQL 8.0.36 (past the 2026-04-30 EOL) until `092489f`; it now runs 8.4.13. There is still no replica.
-- Splunk runs on a 60-day trial license (expires 2026-12-29); Alertmanager delivers only to a LAN webhook sink.
+- Registry is plain HTTP on a LAN; Docker Desktop's `~/.docker/daemon.json` was edited at build time to trust it (a workstation change outside the repo).
+- db ran MySQL 8.0.36 (past the 2026-04-30 EOL) until `092489f`; it then ran 8.4.13. No replica was ever built.
+- Splunk ran on a 60-day trial license (recorded expiry 2026-12-29); Alertmanager delivered only to a LAN webhook sink.
 - The application is PetClinic, with 93 known CVE IDs in frozen jars accepted via `.trivyignore`. That baseline demonstrates the gate; it is not a security posture.
 
 ### 8.2 Evidence quality
@@ -467,10 +472,12 @@ After `11f7a77`, `jmx-container` was down: `docker port petclinic` showed only 8
 
 ## 9. Open items
 
-1. Record the MySQL write plus read-back row count for build 26, and the build-26 Trivy totals.
+The list as it stood when the build stopped. Items that need the lab hosts (3, 4, 8 and the live drills in 9) cannot be closed without rebuilding the lab; the repository items can still be done.
+
+1. (Done: the write and read-back is in section 7, item G; the build-26 Trivy totals are in section 6.5.)
 2. (Done in `092489f`.) `stage4/.../files/haproxy.cfg` re-synced with `stage4/haproxy/haproxy.cfg`.
 3. (Done masterless in `092489f`.) Consider an OpenVox server and scheduled applies.
-4. Make CT networking persistent (`pct set` gateway/nameserver; fix `scripts/hypervisor-lxc-setup.sh`, which still has `GW`/`DNS` `gateway.lab.example` and aborted after legacy-app).
+4. Make container networking persistent. The published `scripts/proxmox-example/lxc-setup.sh` takes the gateway and nameserver from `GATEWAY_IP`; the original setup run aborted after legacy-app.
 5. Script the cosign-key install into the Jenkins volume. (Literal passphrase removed in `092489f`.)
 6. Remove default-credential fallbacks from `entrypoint.sh` and blank the upstream defaults in the WAR (see 6.3); fail closed when `JDBC_PASSWORD` is unset. (Hiera plain text fixed in `092489f`.)
 7. Pin `docker:27.4-dind`, `jenkins/jenkins`, `registry:2` and cosign by digest; verify the cosign download checksum; pin Jenkins plugins.
@@ -479,11 +486,13 @@ After `11f7a77`, `jmx-container` was down: `docker port petclinic` showed only 8
    - Automate repo to CT module sync (r10k, or `git pull` on the CT); until then `--noop` proves nothing about the committed tree.
    - Give the Splunk silent-source alert explicit `counttype`, `relation`, `quantity` and a real `alert_actions` entry; show a `fired_alerts` record.
    - Add a real external receiver (email, chat or pager) once credentials and a go-ahead exist; re-drill `HighJvmHeapUsage` and `HighNodeCpu` with real pressure (heap fill, CPU burn) instead of a lowered threshold.
-   - Splunk trial license expires 2026-12-29 17:22:47 UTC.
+   - (Moot: the Splunk host is gone and the trial's recorded expiry has passed.)
    - Earlier open items above carry forward.
-10. Fix mojibake and the stale `stage3/patch_war.py` docstring (it still lists four changes, not five).
+10. Fix the stale `stage3/patch_war.py` docstring (it still lists four changes, not five). The mojibake noted in the first write-up is not present in this repository.
 
 ## 10. Next steps
+
+None of these has been started. Both now begin with standing up new lab hosts.
 
 - **Jakarta / embedded Jetty (planned step 6):** move `javax` to `jakarta` (OpenRewrite for source, Eclipse Transformer for third-party jars), then switch to embedded Jetty 12.1 `ee10`/`ee11` behind a small `main()` so the entrypoint is `java -jar`. Do it as ordinary releases through the same pipeline; the gate is that the pipeline and parity checks have been boring for a few cycles. Embedded Jetty is the smaller change than Spring Boot 4 (inference).
 - **Kill Bill (planned step 7):** named in the original plan only; no repo file defines its scope. General knowledge, not from the sources: Kill Bill is an open-source Java billing/payments platform, which would make it a payments-flavoured second workload for the same pipeline.
@@ -499,7 +508,12 @@ After `11f7a77`, `jmx-container` was down: `docker port petclinic` showed only 8
 | 8.6.2 | Secrets moved out of tracked files; creds rotated | WAR still embeds upstream defaults (6.3); history not rewritten |
 | 11.5.2 | Digest enforcement via Hiera/OpenVox, drift-tested masterless (6.2) | One host, masterless; no host FIM; no SSC position on immutability |
 | 10.7.2 | Per-host Splunk staleness alert drilled on container-app (result_count=1 for the silent host, 0 for the healthy one); Prometheus down-alerts drilled | Delivery is LAN-only webhook; savedsearch relies on defaults; two of three fix-pass drills used lowered thresholds |
-| 12.3.4 | EOL findings are visible (Jetty 9.4; MySQL 8.0 until `092489f`) | MySQL now 8.4.13; keep reviewing annually |
+| 12.3.4 | EOL findings are visible (Jetty 9.4; MySQL 8.0 until `092489f`) | MySQL was upgraded to 8.4.13; keep reviewing annually |
 | 12.5.1 | Image digests in Hiera and registry | No inventory report generated |
 
-_Last reviewed: 2026-10-30_
+## Revision history
+
+- 1.1, 2026-12-31: marked as a historical record (lab hosts gone), recast live statements in the past tense, closed open items already answered in the text, recorded the verified source of the second jackson copy, corrected a script path and `.trivyignore` line numbers.
+- 1.0, 2026-10-30: original paper.
+
+_Last reviewed: 2026-12-31_
